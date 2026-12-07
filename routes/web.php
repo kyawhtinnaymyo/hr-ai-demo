@@ -31,15 +31,26 @@ Route::post('/chat', function (Request $request) {
 
     $message = $request->validate(['message' => ['required', 'string', 'max:500']])['message'];
 
+    $ask = fn () => (string) LeaveAssistant::make(user: $user)
+        ->prompt($message, provider: config('ai.agent.provider'), model: config('ai.agent.model'));
+
     ToolLog::reset();
     try {
-        $response = LeaveAssistant::make(user: $user)
-            ->prompt($message, provider: config('ai.agent.provider'), model: config('ai.agent.model'));
-        $answer = (string) $response;
+        $answer = $ask();
     } catch (Throwable $e) {
         report($e);
 
-        return response()->json(['error' => 'The assistant is currently unavailable. Please try again shortly.', 'tools' => ToolLog::$calls], 500);
+        // One retry: providers occasionally reject a reply (for example a
+        // garbled tool name) before anything was executed. A confirmed
+        // write cannot happen twice: confirming consumes the staged draft.
+        ToolLog::reset();
+        try {
+            $answer = $ask();
+        } catch (Throwable $e2) {
+            report($e2);
+
+            return response()->json(['error' => 'The assistant is currently unavailable. Please try again shortly.', 'tools' => ToolLog::$calls], 500);
+        }
     }
 
     return response()->json(['answer' => $answer, 'tools' => ToolLog::$calls]);

@@ -19,6 +19,9 @@ documents. It never invents numbers.
   | `get_leave_requests` | EMP / SUP / HR | Approved/pending requests in a date range, status, relieving person |
   | `get_pending_approvals` | SUP / HR | Approval queue, incl. requests waiting too long |
   | `search_policy` | everyone | Company rules from reviewed policy documents, with citations |
+  | `create_leave_request` | everyone | Apply for leave (stage → confirm; creates a pending request) |
+  | `approve_leave_request` / `reject_leave_request` | SUP / HR | Decide a pending request in scope (stage → confirm; approval deducts the balance) |
+  | `cancel_leave_action` | everyone | Cancel an action waiting for confirmation |
 - **Bilingual answers** — Myanmar questions are answered in Myanmar (Unicode),
   English in English; leave-type names use the company's own terms, with a
   fixed English→Myanmar mapping in the agent instructions.
@@ -27,6 +30,11 @@ documents. It never invents numbers.
   search index. Nothing is searchable before approval; a new version of a
   file only replaces the old one once approved. Every lookup is limited to
   the HR user's own company.
+- **Apply → Approve workflow** — the assistant can also *act*, always in two
+  steps (summarise → user confirms → write): employees apply for leave,
+  supervisors/HR approve or reject within their scope. Balances are deducted
+  only on approval, and every write is re-validated server-side (balance,
+  overlaps, past dates, company/role scope).
 - **Evaluation harness** — `php artisan ai:evaluate` runs labelled test
   questions (`database/eval/cases.json`) against the live assistant and
   scores tool choice, arguments, numbers, language and forbidden facts.
@@ -53,6 +61,10 @@ Browser ──► /chat ──► LeaveAssistant (Laravel AI, Groq by default)
 - `app/Services/LeaveQueries.php` — the only place that reads leave data:
   parameterised queries, validated dates (max 366-day ranges), exact
   leave-type names per company.
+- `app/Services/LeaveActions.php` — the write side (apply/approve/reject):
+  two-step staged confirmations held in the session, re-validated on
+  confirm (balance, overlaps, scope), transactional status + balance update
+  on approval.
 - `app/Http/Controllers/PolicyPortalController.php` +
   `app/Services/PolicyServiceClient.php` — upload → extract → review →
   approve → ingest/delete against the policy service.
@@ -92,7 +104,10 @@ Open <http://localhost:8000> and switch users with the pills at the top:
 Hla Hla (HR), Ko Ko (Supervisor), Mg Mg / Ma Ma / Su Su (Employees) in
 company 1, plus a second company to prove data isolation. Try asking
 Mg Mg about casual leave (balance: 0), Ko Ko who is on leave today, or
-Hla Hla (HR) what is waiting for approval.
+Hla Hla (HR) what is waiting for approval. To try the write flow: as
+Mg Mg, ask to apply for annual leave on two future dates and confirm when
+prompted; then switch to Ko Ko (Supervisor) and approve Ma Ma's pending
+casual leave the same way.
 
 ## Configuration
 
@@ -111,7 +126,7 @@ Policy search tuning lives in `config/policy.php` (`top_k`, `min_score`,
 ## Tests & evaluation
 
 ```bash
-php artisan test                                   # 59 tests: queries, portal, search, chat endpoint, eval checker
+php artisan test                                   # 72 tests: queries, actions, portal, search, chat endpoint, eval checker
 php artisan ai:evaluate --dry-run                  # list selected eval cases
 php artisan ai:evaluate --tag=data --seed          # live run (Groq free tier is slow/rate-limited; see --sleep)
 ```
