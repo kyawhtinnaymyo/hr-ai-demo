@@ -6,6 +6,7 @@ use App\Http\Controllers\PolicyPortalController;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Ai\Exceptions\RateLimitedException;
 
 // DEMO ONLY: the "logged-in user" is chosen from a list. In HR Lite, use the real authenticated user.
 Route::get('/', function (Request $request) {
@@ -34,22 +35,31 @@ Route::post('/chat', function (Request $request) {
     $ask = fn () => (string) LeaveAssistant::make(user: $user)
         ->prompt($message, provider: config('ai.agent.provider'), model: config('ai.agent.model'));
 
-    ToolLog::reset();
-    try {
-        $answer = $ask();
-    } catch (Throwable $e) {
-        report($e);
-
-        // One retry: providers occasionally reject a reply (for example a
-        // garbled tool name) before anything was executed. A confirmed
-        // write cannot happen twice: confirming consumes the staged draft.
+    // Retry once on any provider error (for example a garbled tool name,
+    // rejected before anything was executed), and up to twice more after
+    // a 60s wait when the provider rate-limits us: a single chat turn makes
+    // several provider round-trips when tools run, which exhausts free-tier
+    // tokens-per-minute quickly. A confirmed write cannot happen twice:
+    // confirming consumes the staged draft.
+    $attempt = 0;
+    while (true) {
         ToolLog::reset();
+
         try {
             $answer = $ask();
-        } catch (Throwable $e2) {
-            report($e2);
+            break;
+        } catch (Throwable $e) {
+            report($e);
+            $attempt++;
 
-            return response()->json(['error' => 'The assistant is currently unavailable. Please try again shortly.', 'tools' => ToolLog::$calls], 500);
+            $rateLimited = $e instanceof RateLimitedException;
+            if ($attempt >= 3 || ($attempt >= 2 && ! $rateLimited)) {
+                return response()->json(['error' => 'The assistant is currently unavailable. Please try again shortly.', 'tools' => ToolLog::$calls], 500);
+            }
+
+            if ($rateLimited) {
+                sleep(60);
+            }
         }
     }
 
