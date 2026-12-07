@@ -227,4 +227,38 @@ class LeaveActionsTest extends TestCase
 
         (new LeaveActions)->stageDecision($this->user('otherhr@demo.test'), 'approve', 'Ma Ma', null, null);
     }
+
+    public function test_confirm_staged_action_executes_a_staged_application(): void
+    {
+        $actions = new LeaveActions;
+        $user = $this->user('mgmg@demo.test');
+        $actions->stageApplication($user, 'Annual Leave', $this->day(20), $this->day(21), null);
+
+        $confirmed = $actions->confirmStagedAction($user);
+
+        $this->assertSame('pending', $confirmed['status']);
+        $this->assertSame('create', $confirmed['action']);
+        $this->assertDatabaseHas('leave_requests', ['id' => $confirmed['id'], 'status' => 'pending']);
+    }
+
+    public function test_confirm_staged_action_executes_a_staged_approval(): void
+    {
+        $actions = new LeaveActions;
+        $approver = $this->user('ko@demo.test');
+        $actions->stageDecision($approver, 'approve', 'Ma Ma', 'Casual Leave', null);
+
+        $confirmed = $actions->confirmStagedAction($approver);
+
+        $this->assertSame('approved', $confirmed['status']);
+        $this->assertSame('approve', $confirmed['action']);
+        $this->assertSame(4.0, $this->remaining('mama@demo.test', 'Casual Leave'));
+    }
+
+    public function test_confirm_staged_action_without_a_draft_fails_clearly(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('no action is waiting for confirmation');
+
+        (new LeaveActions)->confirmStagedAction($this->user('mgmg@demo.test'));
+    }
 }

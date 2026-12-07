@@ -22,7 +22,7 @@ class CreateLeaveRequest implements Tool
         return 'Apply for leave for the logged-in user. This is a two-step action: '
             .'call it first with confirmed=false to stage and validate the application '
             .'(it returns a summary to show the user), then only after the user explicitly '
-            .'confirms in a later message, call it again with confirmed=true and no other '
+            .'confirms in a later message, call ConfirmLeaveAction with confirmed=true and no other '
             .'arguments are needed. Never use confirmed=true in the same turn as the summary. '
             .'Arguments: leave_type is the exact name from the company list; from and to are '
             .'dates in YYYY-MM-DD (to may be left out for a single day); '
@@ -41,7 +41,7 @@ class CreateLeaveRequest implements Tool
         ];
 
         return ToolLog::run('create_leave_request', $this->user, $args, fn () => $args['confirmed']
-            ? $this->actions->confirmApplication($this->user)
+            ? $this->actions->confirmStagedAction($this->user)
             : $this->actions->stageApplication($this->user, $args['leave_type'], $args['from'], $args['to'], $args['relieving_name']));
     }
 

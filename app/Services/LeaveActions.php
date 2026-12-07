@@ -238,6 +238,27 @@ class LeaveActions
         ];
     }
 
+    /**
+     * Execute whichever action is staged, dispatching on the draft kind.
+     * The confirmation turn carries no details (the user just says yes),
+     * so the draft itself is the source of truth.
+     *
+     * @return array<string, mixed>
+     */
+    public function confirmStagedAction(User $user): array
+    {
+        $draft = session($this::DRAFT_KEY);
+        if (! is_array($draft) || ! isset($draft['kind'])) {
+            throw new InvalidArgumentException('no action is waiting for confirmation');
+        }
+
+        return match ($draft['kind']) {
+            'create' => $this->confirmApplication($user),
+            'approve', 'reject' => $this->confirmDecision($user, $draft['kind']),
+            default => throw new InvalidArgumentException('the waiting action is not understood, please start again'),
+        };
+    }
+
     /** Forget any staged action of this user (the "cancel that" path). */
     public function cancelStagedAction(User $user): array
     {

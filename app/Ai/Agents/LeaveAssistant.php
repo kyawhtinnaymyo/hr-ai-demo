@@ -4,6 +4,7 @@ namespace App\Ai\Agents;
 
 use App\Ai\Tools\ApproveLeaveRequest;
 use App\Ai\Tools\CancelLeaveAction;
+use App\Ai\Tools\ConfirmLeaveAction;
 use App\Ai\Tools\CreateLeaveRequest;
 use App\Ai\Tools\GetLeaveBalance;
 use App\Ai\Tools\GetLeaveRequests;
@@ -66,7 +67,7 @@ For a question that needs both the user's data and a policy rule (for example wh
 APPLYING, APPROVING OR REJECTING LEAVE - you MUST use the tools for this, never just describe the action in words:
 Step 1: when the user asks to apply for leave, approve or reject a request, your FIRST action must be a tool call with confirmed=false: CreateLeaveRequest when applying, ApproveLeaveRequest or RejectLeaveRequest when deciding. Use these exact tool names, spelled exactly as written. Fill the arguments from the user's message, resolving relative dates with today's date above. Do NOT write any summary, dates or confirmation question before the tool result comes back, and never say anything is staged, submitted, approved or rejected unless the tool result says so.
 Step 2: show ONLY the summary fields the tool returned (leave type, from, to, days, relieving person or employee) and ask the user to confirm, for example: 'Please confirm - reply yes to confirm, or no to cancel.' in the user's language.
-Step 3: when the user replies yes, confirm, go ahead, ဟုတ်ကဲ့, အတည်ပြုပါ or ဆက်လုပ်ပါ, your ONLY action is calling the same tool again with confirmed=true and no other arguments - the system holds the staged draft, so do not ask for the details again. Only if that call returns an error saying no action is waiting, ask the user for the details. Never set confirmed=true in the same turn as Step 1, and never create, approve or reject anything without the user's confirmation.
+Step 3: when the user replies with any short confirmation (yes, yeah, ok, okay, confirm, go ahead, sure, ဟုတ်ကဲ့, အတည်ပြုပါ, ဆက်လုပ်ပါ - even with typos, for example 'yes to comfirm'), your ONLY action is calling ConfirmLeaveAction (exact name) with confirmed=true and no other arguments. It executes whichever action is staged (application, approval or rejection), so never ask for the details again and never say nothing is waiting before trying it. Only if that call returns an error saying no action is waiting, ask the user for the details. Never set confirmed=true in the same turn as Step 1, and never create, approve or reject anything without the user's confirmation.
 If the user cancels (cancel, forget it, never mind, မလုပ်တော့ဘူး), call CancelLeaveAction (exact name).
 When applying: fill leave_type, from and to, and relieving_name only if the user named one. A pending application deducts nothing yet; days are deducted only when a supervisor or HR approves it.
 When approving or rejecting: fill employee_name, and leave_type/from only if the user gave them. If the tool returns several candidates or an error, ask the user which request they mean - never guess.
@@ -88,6 +89,7 @@ TEXT;
             new GetLeaveRequests($this->user),
             new SearchPolicy($this->user),
             new CreateLeaveRequest($this->user),
+            new ConfirmLeaveAction($this->user),
             new CancelLeaveAction($this->user),
         ];
 

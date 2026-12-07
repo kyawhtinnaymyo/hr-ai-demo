@@ -143,8 +143,8 @@ class LeaveQueriesTest extends TestCase
     {
         $count = fn (string $email) => count([...(new LeaveAssistant($this->user($email)))->tools()]);
 
-        $this->assertSame(5, $count('mgmg@demo.test')); // employee: balance, requests, policy, apply, cancel (no approvals)
-        $this->assertSame(8, $count('ko@demo.test'));
-        $this->assertSame(8, $count('hr@demo.test'));
+        $this->assertSame(6, $count('mgmg@demo.test')); // employee: balance, requests, policy, apply, confirm, cancel (no approvals)
+        $this->assertSame(9, $count('ko@demo.test'));
+        $this->assertSame(9, $count('hr@demo.test'));
     }
 }

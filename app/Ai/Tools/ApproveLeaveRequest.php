@@ -22,7 +22,7 @@ class ApproveLeaveRequest implements Tool
         return 'Approve one pending leave request (Supervisor for their team, HR for their company). '
             .'This is a two-step action: call it first with confirmed=false to find and stage the '
             .'matching pending request (it returns a summary to show the user), then only after the '
-            .'user explicitly confirms in a later message, call it again with confirmed=true. '
+            .'user explicitly confirms in a later message, call ConfirmLeaveAction with confirmed=true. '
             .'Never use confirmed=true in the same turn as the summary. '
             .'Arguments: employee_name is the requesting employee (required on the first call); '
             .'leave_type and from (YYYY-MM-DD start date) narrow the match when the employee has '
@@ -39,7 +39,7 @@ class ApproveLeaveRequest implements Tool
         ];
 
         return ToolLog::run('approve_leave_request', $this->user, $args, fn () => $args['confirmed']
-            ? $this->actions->confirmDecision($this->user, 'approve')
+            ? $this->actions->confirmStagedAction($this->user)
             : $this->actions->stageDecision($this->user, 'approve', $args['employee_name'], $args['leave_type'], $args['from']));
     }
 
