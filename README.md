@@ -34,7 +34,9 @@ documents. It never invents numbers.
   steps (summarise → user confirms → write): employees apply for leave,
   supervisors/HR approve or reject within their scope. Balances are deducted
   only on approval, and every write is re-validated server-side (balance,
-  overlaps, past dates, company/role scope).
+  overlaps, past dates, company/role scope). Short yes/no replies are
+  executed deterministically by the server from the staged draft — no model
+  call, so confirmations also work while the provider is rate-limited.
 - **Evaluation harness** — `php artisan ai:evaluate` runs labelled test
   questions (`database/eval/cases.json`) against the live assistant and
   scores tool choice, arguments, numbers, language and forbidden facts.
@@ -126,7 +128,7 @@ Policy search tuning lives in `config/policy.php` (`top_k`, `min_score`,
 ## Tests & evaluation
 
 ```bash
-php artisan test                                   # 72 tests: queries, actions, portal, search, chat endpoint, eval checker
+php artisan test                                   # 79 tests: queries, actions, portal, search, chat endpoint, eval checker
 php artisan ai:evaluate --dry-run                  # list selected eval cases
 php artisan ai:evaluate --tag=data --seed          # live run (Groq free tier is slow/rate-limited; see --sleep)
 ```
